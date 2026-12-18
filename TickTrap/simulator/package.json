@@ -1,0 +1,14 @@
+{
+  "name": "ticktrap-simulator",
+  "version": "1.0.0",
+  "description": "TickTrap ESP32-S3 IoT Kene Tespit ve Yakalama Sistemi - Node.js MQTT Simülatörü",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/simulator.test.js test/mqtt.integration.test.js"
+  },
+  "dependencies": {
+    "mqtt": "^5.10.3"
+  }
+}

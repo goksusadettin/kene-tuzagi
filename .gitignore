@@ -1,0 +1,30 @@
+# Model ağırlıkları ve büyük ikili dosyalar
+*.pth
+*.pt
+*.onnx
+*.tflite
+*.bin
+*.elf
+*.map
+*.zip
+
+# Veri setleri ve geçici yakalamalar
+dataset/
+captures/
+KORUNAN_MODEL_YEDEGI/
+.ultralytics/
+
+# Python & Node.js
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+dist/
+build/
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+*.tmp
+.env

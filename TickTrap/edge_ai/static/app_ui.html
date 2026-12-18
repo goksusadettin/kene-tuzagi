@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TickTrap — Algılama ve Konum Konsolu</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg-app: #0c0d10;
+  --bg-stage: #111216;
+  --bg-drawer: #14161b;
+  --bg-term: #090a0d;
+  --bg-elev: #1c1f26;
+  --bg-hover: #252932;
+  --line: rgba(255, 255, 255, 0.075);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --ink-1: #ededef;
+  --ink-2: #9ca3af;
+  --ink-3: #636973;
+  --red: #e5484d;
+  --red-soft: rgba(229, 72, 77, 0.14);
+  --green: #30a46c;
+  --green-soft: rgba(48, 164, 108, 0.14);
+  --amber: #f5a623;
+  --blue: #3b82f6;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-app);
+  color: var(--ink-1);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono {
+  font-family: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ANA UYGULAMA KABUĞU */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* ÜST ÇUBUK */
+.topbar {
+  height: 46px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--line);
+  gap: 12px;
+  user-select: none;
+}
+
+.tb-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.app-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px rgba(48, 164, 108, 0.6);
+  flex-shrink: 0;
+}
+
+.brand-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-1);
+}
+
+.sep { color: var(--ink-3); font-size: 12px; }
+
+.sub-label {
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* SADE DOSYA & KAMERA GİRİŞ ÇUBUĞU */
+.tb-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.action-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  color: var(--ink-1);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s;
+}
+.action-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--line-strong);
+}
+.action-btn.active-mode {
+  border-color: rgba(48, 164, 108, 0.55);
+  background: var(--green-soft);
+  color: #8ce0b1;
+}
+
+/* AÇILIR MİNİ KAMERA MENÜSÜ */
+.cam-menu-wrap { position: relative; }
+.cam-popover {
+  display: none;
+  position: absolute;
+  top: 36px;
+  left: 0;
+  width: 230px;
+  background: #171920;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 5px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+  z-index: 60;
+}
+.cam-popover.open { display: block; }
+.pop-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink-1);
+  font-size: 12px;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pop-item:hover { background: var(--bg-hover); }
+.pop-item small { color: var(--ink-3); font-size: 10.5px; }
+.pop-div { height: 1px; background: var(--line); margin: 4px 0; }
+
+/* SAĞ ÜST İKON DÜĞMELERİ (Referans Görselle Birebir: Tam Ekran + Sağ Çekmece Aç/Kapat) */
+.tb-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.icon-toggle {
+  width: 32px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #a1a7b3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.icon-toggle:hover {
+  background: var(--bg-elev);
+  color: var(--ink-1);
+}
+.icon-toggle.active {
+  color: var(--ink-1);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* ÇALIŞMA ALANI: SOL ANA BÖLÜM + SAĞ UZUN İNCE ÇEKMECE */
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.center-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-stage);
+}
+
+/* TEKİL SADE HEDEF KONUMLANDIRMA SAHNESİ */
+.stage-area {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,0.02) 0%, transparent 70%),
+    var(--bg-stage);
+  overflow: hidden;
+}
+.stage-area.drag-over {
+  outline: 1.5px dashed rgba(255, 255, 255, 0.35);
+  outline-offset: -12px;
+  background: #151820;
+}
+
+/* Boş Başlangıç Durumu */
+.empty-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 42px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.012);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s, background 0.15s;
+}
+.empty-drop:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.025);
+}
+.empty-drop svg { color: var(--ink-3); }
+.empty-drop strong { font-size: 13px; font-weight: 500; color: var(--ink-1); }
+.empty-drop span { font-size: 11.5px; color: var(--ink-3); }
+
+/* Tekil Görüntü Çerçevesi */
+.single-viewer {
+  display: none;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+.single-viewer.visible { display: flex; }
+
+.single-viewer img,
+.single-viewer video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #090a0d;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* Görüntü Üstü Minimal Katman Seçici */
+.layer-switch {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: none;
+  background: rgba(12, 13, 16, 0.85);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 2px;
+  backdrop-filter: blur(8px);
+}
+.layer-switch.visible { display: inline-flex; }
+.layer-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.layer-btn.active {
+  background: var(--bg-elev);
+  color: var(--ink-1);
+}
+
+.webcam-snap-floating {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(229, 72, 77, 0.6);
+  background: rgba(229, 72, 77, 0.9);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+}
+
+/* ALT TERMİNAL KONSOLU (Kenenin Nerede ve Hangi Aşamada Olduğunu Yazısal Bildirir) */
+.terminal-pane {
+  height: 215px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-term);
+  border-top: 1px solid var(--line);
+}
+
+.term-bar {
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  background: #0d0f13;
+}
+
+.term-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.term-live-badge {
+  font-size: 10.5px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink-2);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.term-live-badge.tick { background: var(--red-soft); color: #ff8b8e; }
+.term-live-badge.not_tick { background: var(--green-soft); color: #7ee2ab; }
+
+.term-clear {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 11px;
+  cursor: pointer;
+}
+.term-clear:hover { color: var(--ink-1); }
+
+.term-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.term-log::-webkit-scrollbar { width: 6px; }
+.term-log::-webkit-scrollbar-thumb { background: #232730; border-radius: 3px; }
+
+.log-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.log-ts { color: #525866; flex-shrink: 0; font-size: 11px; }
+.log-tag {
+  flex-shrink: 0;
+  width: 78px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.log-tag.t-pos { color: #60a5fa; }
+.log-tag.t-tick { color: #f87171; }
+.log-tag.t-safe { color: #4ade80; }
+.log-tag.t-gate { color: #fbbf24; }
+.log-tag.t-sys { color: #8a8f98; }
+.log-msg { color: #d1d5db; }
+.log-msg.strong { color: #ffffff; font-weight: 500; }
+
+/* SAĞ UZUN İNCE AÇILIR-KAPANIR KARAR ÇEKMECESİ */
+.right-drawer {
+  width: 292px;
+  flex-shrink: 0;
+  background: var(--bg-drawer);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease, border-color 0.22s;
+}
+.right-drawer::-webkit-scrollbar { width: 4px; }
+.right-drawer::-webkit-scrollbar-thumb { background: #262a34; border-radius: 2px; }
+.right-drawer.collapsed {
+  width: 0;
+  opacity: 0;
+  border-left-color: transparent;
+  pointer-events: none;
+}
+
+.drawer-inner {
+  width: 100%;
+  min-width: 268px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+}
+
+.dr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.dr-head span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.dr-ms { font-size: 11px; color: var(--ink-3); }
+
+/* Karar Özeti Bloğu */
+.verdict-pill-box {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+.verdict-pill-box.tick {
+  border-color: rgba(229, 72, 77, 0.45);
+  background: var(--red-soft);
+}
+.verdict-pill-box.not_tick {
+  border-color: rgba(48, 164, 108, 0.45);
+  background: var(--green-soft);
+}
+
+.vp-status {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.verdict-pill-box.tick .vp-status { color: #ff9497; }
+.verdict-pill-box.not_tick .vp-status { color: #86e6b3; }
+
+.vp-score {
+  margin-top: 4px;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #fff;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.vp-score small { font-size: 11px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
+.vp-note { margin-top: 6px; font-size: 11.5px; color: var(--ink-2); line-height: 1.45; }
+
+/* İnce Olasılık Çubukları */
+.dr-sec { display: flex; flex-direction: column; gap: 8px; }
+.dr-sec-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.bar-item { display: flex; flex-direction: column; gap: 5px; }
+.bar-row-top { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-2); }
+.bar-rail {
+  position: relative;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.bar-val { height: 100%; border-radius: 99px; transition: width 0.28s ease; }
+.bar-val.tick { background: var(--red); }
+.bar-val.not_tick { background: var(--green); }
+.bar-thresh {
+  position: absolute;
+  left: 55%;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* Anahtar-Değer Satırları (Kapı & Konum) */
+.kv-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  background: rgba(255, 255, 255, 0.012);
+  border-bottom: 1px solid var(--line);
+}
+.kv-row:last-child { border-bottom: 0; }
+.kv-k { color: var(--ink-3); }
+.kv-v { font-weight: 500; color: var(--ink-1); }
+.kv-v.open-red { color: #ff8b8e; }
+.kv-v.open-green { color: #7ee2ab; }
+.kv-v.shut { color: var(--ink-3); }
+
+/* Küçük Hedef Kesiti */
+.crop-preview-wrap {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+}
+.crop-preview-wrap.visible { display: flex; }
+.crop-thumb {
+  width: 100%;
+  max-height: 122px;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: #090a0d;
+}
+
+.dr-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--ink-3);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+@media (max-width: 760px) {
+  .right-drawer { position: fixed; right: 0; top: 46px; bottom: 0; z-index: 45; box-shadow: -12px 0 32px rgba(0,0,0,0.6); }
+  .sub-label, .sep { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="app" id="appRoot">
+  <!-- ÜST ÇUBUK -->
+  <header class="topbar">
+    <div class="tb-left">
+      <span class="app-dot" id="sysDot"></span>
+      <span class="brand-name">TickTrap</span>
+      <span class="sep">/</span>
+      <span class="sub-label" id="topMeta">Hedef Algılama &amp; Yönlendirme Konsolu</span>
+    </div>
+
+    <!-- SADE DOSYA VE KAMERA SEÇİMİ -->
+    <div class="tb-actions">
+      <button type="button" class="action-btn" onclick="document.getElementById('fileInput').click()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Görsel Ekle</span>
+      </button>
+      <input id="fileInput" type="file" accept="image/*" style="display:none">
+
+      <div class="cam-menu-wrap" id="camMenuWrap">
+        <button type="button" id="camMenuBtn" class="action-btn" onclick="toggleCamMenu(event)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+          <span id="camBtnLabel">Kamera</span>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+
+        <div class="cam-popover" id="camPopover">
+          <button type="button" class="pop-item" onclick="snapEsp32Once()">
+            <span>ESP32 Çekim Yap</span><small>COM7</small>
+          </button>
+          <button type="button" class="pop-item" onclick="toggleSentinelMode()">
+            <span id="popSentinelTxt">Akıllı Bekçi Modu</span><small>Hareket</small>
+          </button>
+          <button type="button" class="pop-item" onclick="toggleEspPreview()">
+            <span id="popPreviewTxt">ESP32 Canlı Önizleme</span><small>60 sn</small>
+          </button>
+          <div class="pop-div"></div>
+          <button type="button" class="pop-item" onclick="toggleWebcam()">
+            <span id="popWebcamTxt">Bilgisayar Kamerası</span><small>Webcam</small>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SAĞ ÜST: TAM EKRAN [ ] VE SAĞ PANEL AÇ/KAPAT ◨ İKONLARI -->
+    <div class="tb-right">
+      <button type="button" class="icon-toggle" onclick="toggleFullscreen()" title="Tam Ekran (Odak Görünümü)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
+          <path d="M16 3h3a2 2 0 0 1 2 2v3"/>
+          <path d="M8 21H5a2 2 0 0 1-2-2v-3"/>
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+        </svg>
+      </button>
+
+      <button type="button" id="drawerToggleBtn" class="icon-toggle active" onclick="toggleRightDrawer()" title="Yapay Zekâ Karar Panelini Aç / Kapat">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M14.5 4.5H18a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5h-3.5V4.5z" fill="currentColor"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ANA ÇALIŞMA ALANI -->
+  <div class="workspace">
+    <!-- ORTA BÖLÜM: TEKİL HEDEF SAHNESİ + YAZISAL TERMİNAL -->
+    <div class="center-pane">
+      <section class="stage-area" id="stageArea">
+        <!-- Görsel Yokken Sade Bırakma Alanı -->
+        <div class="empty-drop" id="emptyDrop" onclick="document.getElementById('fileInput').click()">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <strong>Test edilecek görseli seçin veya buraya bırakın</strong>
+          <span>Panodan doğrudan Ctrl+V ile yapıştırabilir veya üstten Kamera seçebilirsiniz</span>
+        </div>
+
+        <!-- Tekil Sade Konumlandırma Görüntüsü -->
+        <div class="single-viewer" id="singleViewer">
+          <img id="mainImage" alt="Hedef analizi">
+          <video id="webcamVideo" autoplay playsinline muted style="display:none"></video>
+
+          <div class="layer-switch" id="layerSwitch">
+            <button type="button" class="layer-btn active" onclick="switchLayer('box', this)">Hedef Kutusu</button>
+            <button type="button" class="layer-btn" onclick="switchLayer('heat', this)">Koordinat Odak</button>
+          </div>
+
+          <button type="button" id="webcamSnapBtn" class="webcam-snap-floating" onclick="snapWebcamFrame()">
+            Fotoğraf Çek ve Analiz Et
+          </button>
+        </div>
+      </section>
+
+      <!-- TERMİNAL KONSOLU: KENENİN / CANLININ NEREDE OLDUĞUNU YAZISAL BİLDİRİR -->
+      <section class="terminal-pane">
+        <div class="term-bar">
+          <div class="term-title">
+            <span>Sistem &amp; Konum Terminali</span>
+            <span id="termStatus" class="term-live-badge mono">Beklemede</span>
+          </div>
+          <button type="button" class="term-clear" onclick="clearTerminal()">Temizle</button>
+        </div>
+        <div class="term-log mono" id="termLog"></div>
+      </section>
+    </div>
+
+    <!-- SAĞ TARAF: UZUN İNCE AÇILIR-KAPANIR ANLIK YAPAY ZEKA KARAR PANELİ -->
+    <aside class="right-drawer" id="rightDrawer">
+      <div class="drawer-inner">
+        <div class="dr-head">
+          <span>Anlık Yapay Zekâ Kararı</span>
+          <span class="dr-ms mono" id="drLatency">— ms</span>
+        </div>
+
+        <div class="verdict-pill-box" id="verdictBox">
+          <div class="vp-status" id="vpStatus">Analiz Bekleniyor</div>
+          <div class="vp-score mono">
+            <span id="vpScore">—</span>
+            <small id="vpLabel">güven skoru</small>
+          </div>
+          <p class="vp-note" id="vpNote">Görsel yüklendiğinde veya kameradan çekim geldiğinde sınıflandırma kararı burada güncellenir.</p>
+        </div>
+
+        <div class="dr-sec">
+          <div class="dr-sec-title">Olasılık Dağılımı</div>
+          <div class="bar-item">
+            <div class="bar-row-top">
+              <span>Kene (tick)</span>
+              <span class="mono" id="pctTick">0.0%</span>
+            </div>
+            <div class="bar-rail">
+              <div class="bar-val tick" id="barTick" style="width:0%"></div>
+              <div class="bar-thresh" title="%55 Tuzak Eşiği"></div>
+            </div>
+          </div>
+
+          <div class="bar-item">
+            <div class="bar-row-top">
+              <span>Farklı Canlı (not_tick)</span>
+              <span class="mono" id="pctNot">0.0%</span>
+            </div>
+            <div class="bar-rail">
+              <div class="bar-val not_tick" id="barNot" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dr-sec">
+          <div class="dr-sec-title">Konum ve Ayırıcı Kapı</div>
+          <div class="kv-list">
+            <div class="kv-row">
+              <span class="kv-k">Hedef Konumu</span>
+              <span class="kv-v mono" id="kvPos">—</span>
+            </div>
+            <div class="kv-row">
+              <span class="kv-k">Kadraj Oranı</span>
+              <span class="kv-v mono" id="kvArea">—</span>
+            </div>
+            <div class="kv-row">
+              <span class="kv-k">Servo Açısı</span>
+              <span class="kv-v mono" id="kvServo">90° (Nötr)</span>
+            </div>
+            <div class="kv-row">
+              <span class="kv-k">Tuzak Yolu</span>
+              <span class="kv-v" id="kvTrap">Hazır</span>
+            </div>
+            <div class="kv-row">
+              <span class="kv-k">Bypass Çıkışı</span>
+              <span class="kv-v" id="kvBypass">Hazır</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dr-sec crop-preview-wrap" id="cropWrap">
+          <div class="dr-sec-title">Odaklanan Hedef Kesiti</div>
+          <img id="cropImg" class="crop-thumb" alt="Hedef kesiti">
+        </div>
+
+        <div class="dr-foot mono">
+          <span id="footModel">Model: Koordinat FPN (40×40) + MobileNetV2</span>
+          <span id="footAcc">Doğrulama: —</span>
+          <span id="footMqtt">MQTT: Kontrol ediliyor</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+let lastResult = null;
+let stageTimers = [];
+let espPreviewLoop = false;
+let sentinelLoop = false;
+let webcamStream = null;
+let reqInFlight = false;
+let previewAutoSleep = null;
+let lastCamSeq = 0;
+
+function nowStamp() {
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  const ms = String(d.getMilliseconds()).padStart(2, '0').slice(0, 2);
+  return `${hh}:${mm}:${ss}.${ms}`;
+}
+
+function appendLog(tag, tagClass, msg, strong = false) {
+  const box = document.getElementById('termLog');
+  const row = document.createElement('div');
+  row.className = 'log-line';
+  row.innerHTML =
+    `<span class="log-ts">${nowStamp()}</span>` +
+    `<span class="log-tag ${tagClass}">${tag}</span>` +
+    `<span class="log-msg${strong ? ' strong' : ''}">${msg}</span>`;
+  box.appendChild(row);
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearTerminal() {
+  document.getElementById('termLog').innerHTML = '';
+  appendLog('SİSTEM', 't-sys', 'Terminal temizlendi. Yeni görsel veya kamera tetiklemesi bekleniyor.');
+}
+
+function toggleRightDrawer() {
+  const dr = document.getElementById('rightDrawer');
+  const btn = document.getElementById('drawerToggleBtn');
+  const collapsed = dr.classList.toggle('collapsed');
+  btn.classList.toggle('active', !collapsed);
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+function toggleCamMenu(e) {
+  e.stopPropagation();
+  document.getElementById('camPopover').classList.toggle('open');
+}
+window.addEventListener('click', () => {
+  document.getElementById('camPopover').classList.remove('open');
+});
+
+function showSingleStage(showVideo = false) {
+  document.getElementById('emptyDrop').style.display = 'none';
+  document.getElementById('singleViewer').classList.add('visible');
+  document.getElementById('mainImage').style.display = showVideo ? 'none' : 'block';
+  document.getElementById('webcamVideo').style.display = showVideo ? 'block' : 'none';
+  document.getElementById('webcamSnapBtn').style.display = showVideo ? 'inline-block' : 'none';
+}
+
+function switchLayer(kind, btn) {
+  if (!lastResult) return;
+  document.querySelectorAll('.layer-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('mainImage').src =
+    kind === 'heat' ? lastResult.gradcam_jpeg_base64 : lastResult.annotated_jpeg_base64;
+}
+
+function clearStageTimers() {
+  stageTimers.forEach(t => clearTimeout(t));
+  stageTimers = [];
+}
+
+// Canlının nerede ve hangi aşamada olduğunu anlık olarak terminale ve sağ panele yazar
+function streamPhysicalJourneyToTerminal(res, sourceName) {
+  clearStageTimers();
+  const badge = document.getElementById('termStatus');
+  const dec = res.system_decision;
+
+  appendLog('KAYNAK', 't-sys', `Girdi alındı: ${sourceName} (${res.infer_ms} ms)`);
+
+  if (dec === 'empty') {
+    badge.className = 'term-live-badge mono';
+    badge.textContent = 'Alan Boş · Beklemede';
+    appendLog('KONUM', 't-sys', 'Algılama alanında canlı veya yabancı cisim saptanmadı (Boş zemin).');
+    appendLog('SERVO', 't-sys', 'SG90 90° nötr konumda tutuluyor. Kapı hareketi başlatılmadı.');
+    setGateDrawerState('neutral');
+    return;
+  }
+
+  if (res.coord_summary) {
+    appendLog('OLASLIK', 't-pos', res.coord_summary);
+  }
+
+  const b = res.bbox;
+  if (b) {
+    appendLog(
+      'KONUM',
+      't-pos',
+      `Kilitlenen Merkez -> (X:${b.cx}, Y:${b.cy}) · Kutu: [X:${b.x}, Y:${b.y}, ${b.w}×${b.h} px] · Kadraj: yatay %${b.cx_pct}, dikey %${b.cy_pct} (alan %${b.area_pct})`,
+      true
+    );
+  }
+
+  const isTick = dec === 'tick';
+  const confStr = `%${(res.confidence * 100).toFixed(1)}`;
+  badge.className = 'term-live-badge mono ' + (isTick ? 'tick' : 'not_tick');
+
+  if (isTick) {
+    badge.textContent = 'Kene · Tuzak Aktif';
+    appendLog('KARAR', 't-tick', `KENE doğrulandı (${confStr} güven ≥ %55 eşik). Tuzak protokolü başlatılıyor.`, true);
+
+    const steps = [
+      { ms: 350, tag: 'AŞAMA 1/4', cls: 't-pos', txt: 'KONUM: Rampa çıkışı -> Kene Algılama Bölgesi içinde hedef kilitlendi.', gate: 'neutral', status: 'Aşama 1/4 · Algılama Alanı' },
+      { ms: 1150, tag: 'AŞAMA 2/4', cls: 't-gate', txt: 'SERVO: SG90 -> 0° | Farklı Canlı (Bypass) yolu KAPATILDI, Tuzak kanalı AÇILDI.', gate: 'trap', status: 'Aşama 2/4 · Bypass Kapatıldı' },
+      { ms: 2300, tag: 'AŞAMA 3/4', cls: 't-tick', txt: 'KONUM: Kene sağ koridorda ilerliyor -> CO₂ ve 37°C Isıtıcı Ped yönündeki Tuzak hattında.', gate: 'trap', status: 'Aşama 3/4 · Tuzak Kanalında' },
+      { ms: 3700, tag: 'AŞAMA 4/4', cls: 't-tick', txt: 'SONUÇ: Kene Tuzak haznesine düştü ve izole edildi. Servo 90° nötr konuma döndü.', gate: 'neutral', status: 'Tamamlandı · Tuzakta İzole', strong: true },
+    ];
+    steps.forEach(s => {
+      stageTimers.push(setTimeout(() => {
+        badge.textContent = s.status;
+        setGateDrawerState(s.gate);
+        appendLog(s.tag, s.cls, s.txt, !!s.strong);
+      }, s.ms));
+    });
+  } else {
+    badge.textContent = 'Farklı Canlı · Tahliye';
+    appendLog('KARAR', 't-safe', `FARKLI CANLI tespit edildi (%${(res.prob_not_tick * 100).toFixed(1)} kene değil). Tahliye protokolü başlatılıyor.`, true);
+
+    const steps = [
+      { ms: 350, tag: 'AŞAMA 1/4', cls: 't-pos', txt: 'KONUM: Rampa çıkışı -> Algılama Bölgesinde kene olmayan canlı izleniyor.', gate: 'neutral', status: 'Aşama 1/4 · Algılama Alanı' },
+      { ms: 1150, tag: 'AŞAMA 2/4', cls: 't-gate', txt: 'SERVO: SG90 -> 180° | Tuzak yolu KAPATILDI, Farklı Canlı (Bypass) çıkışı AÇILDI.', gate: 'bypass', status: 'Aşama 2/4 · Tuzak Kapatıldı' },
+      { ms: 2300, tag: 'AŞAMA 3/4', cls: 't-safe', txt: 'KONUM: Canlı sol/arka tahliye koridorunda çıkış ağzına doğru ilerliyor.', gate: 'bypass', status: 'Aşama 3/4 · Bypass Kanalında' },
+      { ms: 3700, tag: 'AŞAMA 4/4', cls: 't-safe', txt: 'SONUÇ: Canlı Farklı Canlı çıkışından zarar görmeden doğaya tahliye edildi. Servo 90° nötr.', gate: 'neutral', status: 'Tamamlandı · Tahliye Edildi', strong: true },
+    ];
+    steps.forEach(s => {
+      stageTimers.push(setTimeout(() => {
+        badge.textContent = s.status;
+        setGateDrawerState(s.gate);
+        appendLog(s.tag, s.cls, s.txt, !!s.strong);
+      }, s.ms));
+    });
+  }
+}
+
+function setGateDrawerState(mode) {
+  const elServo = document.getElementById('kvServo');
+  const elTrap = document.getElementById('kvTrap');
+  const elBypass = document.getElementById('kvBypass');
+
+  if (mode === 'trap') {
+    elServo.textContent = '0° (Tuzak Yönü)';
+    elTrap.textContent = 'AÇIK'; elTrap.className = 'kv-v open-red';
+    elBypass.textContent = 'KAPALI'; elBypass.className = 'kv-v shut';
+  } else if (mode === 'bypass') {
+    elServo.textContent = '180° (Tahliye Yönü)';
+    elTrap.textContent = 'KAPALI'; elTrap.className = 'kv-v shut';
+    elBypass.textContent = 'AÇIK'; elBypass.className = 'kv-v open-green';
+  } else {
+    elServo.textContent = '90° (Nötr)';
+    elTrap.textContent = 'Kapalı (Hazır)'; elTrap.className = 'kv-v';
+    elBypass.textContent = 'Kapalı (Hazır)'; elBypass.className = 'kv-v';
+  }
+}
+
+function renderPrediction(res, sourceLabel) {
+  lastResult = res;
+  showSingleStage(false);
+
+  document.getElementById('mainImage').src = res.annotated_jpeg_base64;
+  document.getElementById('layerSwitch').classList.add('visible');
+  document.querySelectorAll('.layer-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
+
+  document.getElementById('drLatency').textContent = `${res.infer_ms} ms`;
+
+  const vbox = document.getElementById('verdictBox');
+  const dec = res.system_decision;
+  vbox.className = 'verdict-pill-box ' + (dec === 'tick' ? 'tick' : (dec === 'not_tick' ? 'not_tick' : ''));
+
+  document.getElementById('vpStatus').textContent =
+    dec === 'tick' ? 'KENE TESPİT EDİLDİ' : (dec === 'empty' ? 'ALGILAMA ALANI BOŞ' : 'FARKLI CANLI (TAHLİYE)');
+  document.getElementById('vpScore').textContent = `%${(res.confidence * 100).toFixed(1)}`;
+  document.getElementById('vpLabel').textContent = dec === 'tick' ? 'kene güveni' : 'güven skoru';
+  document.getElementById('vpNote').textContent = res.decision_reason;
+
+  document.getElementById('pctTick').textContent = `${(res.prob_tick * 100).toFixed(1)}%`;
+  document.getElementById('pctNot').textContent = `${(res.prob_not_tick * 100).toFixed(1)}%`;
+  document.getElementById('barTick').style.width = `${(res.prob_tick * 100).toFixed(1)}%`;
+  document.getElementById('barNot').style.width = `${(res.prob_not_tick * 100).toFixed(1)}%`;
+
+  if (res.bbox) {
+    document.getElementById('kvPos').textContent = `X:${res.bbox.cx}, Y:${res.bbox.cy}`;
+    document.getElementById('kvArea').textContent = `%${res.bbox.area_pct} (${res.bbox.w}×${res.bbox.h})`;
+    document.getElementById('cropImg').src = res.macro_jpeg_base64;
+    document.getElementById('cropWrap').classList.add('visible');
+  } else {
+    document.getElementById('kvPos').textContent = 'Yok (Boş Zemin)';
+    document.getElementById('kvArea').textContent = '0%';
+    document.getElementById('cropWrap').classList.remove('visible');
+  }
+
+  streamPhysicalJourneyToTerminal(res, sourceLabel);
+}
+
+async function analyzeBlob(fileOrBlob, name) {
+  stopAllCameraLoops();
+  appendLog('İŞLEM', 't-sys', `"${name}" analiz ediliyor...`);
+  const fd = new FormData();
+  fd.append('file', fileOrBlob, name || 'upload.jpg');
+  fd.append('enhance', 'auto');
+
+  const r = await fetch('/api/predict-upload', { method: 'POST', body: fd });
+  if (!r.ok) {
+    appendLog('HATA', 't-tick', 'Görsel okunamadı veya geçersiz format.');
+    return;
+  }
+  const res = await r.json();
+  renderPrediction(res, name || 'Yüklenen Görsel');
+}
+
+// --- KAMERA MODLARI (ESP32 COM7, AKILLI BEKÇİ, BİLGİSAYAR KAMERASI) ---
+function armAutoSleep() {
+  if (previewAutoSleep) clearTimeout(previewAutoSleep);
+  previewAutoSleep = setTimeout(() => {
+    if (espPreviewLoop || (webcamStream && !sentinelLoop)) {
+      stopAllCameraLoops();
+      appendLog('UYKU', 't-sys', 'Kamera ısınmayı önlemek için 60 sn hareketsizlik sonrası uyku moduna alındı.');
+    }
+  }, 60000);
+}
+
+function stopAllCameraLoops() {
+  espPreviewLoop = false;
+  sentinelLoop = false;
+  if (previewAutoSleep) { clearTimeout(previewAutoSleep); previewAutoSleep = null; }
+  if (webcamStream) {
+    webcamStream.getTracks().forEach(t => t.stop());
+    webcamStream = null;
+  }
+  document.getElementById('camMenuBtn').classList.remove('active-mode');
+  document.getElementById('camBtnLabel').textContent = 'Kamera';
+  document.getElementById('popSentinelTxt').textContent = 'Akıllı Bekçi Modu';
+  document.getElementById('popPreviewTxt').textContent = 'ESP32 Canlı Önizleme';
+  document.getElementById('popWebcamTxt').textContent = 'Bilgisayar Kamerası';
+  document.getElementById('webcamVideo').style.display = 'none';
+  document.getElementById('webcamSnapBtn').style.display = 'none';
+}
+
+async function snapEsp32Once() {
+  stopAllCameraLoops();
+  appendLog('KAMERA', 't-sys', 'ESP32-S3 (COM7) üzerinden tek kare çekiliyor...');
+  const r = await fetch('/api/esp32-snap-predict?hd=true&enhance=auto&port=COM7', { method: 'POST' });
+  const res = await r.json();
+  if (!r.ok) {
+    appendLog('HATA', 't-tick', res.detail || 'ESP32 kamerasına ulaşılamadı.');
+    return;
+  }
+  lastCamSeq = res.cam_seq || lastCamSeq;
+  renderPrediction(res, `ESP32 Kamera (${res.captured_at})`);
+}
+
+async function toggleEspPreview() {
+  if (espPreviewLoop) { stopAllCameraLoops(); return; }
+  stopAllCameraLoops();
+  espPreviewLoop = true;
+  armAutoSleep();
+  showSingleStage(false);
+  document.getElementById('layerSwitch').classList.remove('visible');
+  document.getElementById('camMenuBtn').classList.add('active-mode');
+  document.getElementById('camBtnLabel').textContent = 'ESP32 Önizleme';
+  document.getElementById('popPreviewTxt').textContent = 'Önizlemeyi Durdur';
+  appendLog('KAMERA', 't-sys', 'ESP32 önizleme açıldı (60 sn sonra otomatik kapanır).');
+
+  while (espPreviewLoop) {
+    if (!reqInFlight) {
+      reqInFlight = true;
+      try {
+        const r = await fetch('/api/esp32-preview?port=COM7&t=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) throw new Error('Port kapalı');
+        const blob = await r.blob();
+        if (!espPreviewLoop) break;
+        const img = document.getElementById('mainImage');
+        const old = img.dataset.burl;
+        const next = URL.createObjectURL(blob);
+        img.src = next;
+        img.dataset.burl = next;
+        if (old) URL.revokeObjectURL(old);
+      } catch (e) {
+        appendLog('UYARI', 't-gate', 'ESP32 (COM7) bağlı değil. Kabloyu USB-UART girişine takın.');
+        stopAllCameraLoops();
+        break;
+      } finally {
+        reqInFlight = false;
+      }
+    }
+    await new Promise(r => setTimeout(r, 95));
+  }
+}
+
+async function toggleWebcam() {
+  if (webcamStream) { stopAllCameraLoops(); return; }
+  stopAllCameraLoops();
+  try {
+    webcamStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'environment' }
+    });
+    const vid = document.getElementById('webcamVideo');
+    vid.srcObject = webcamStream;
+    showSingleStage(true);
+    document.getElementById('layerSwitch').classList.remove('visible');
+    document.getElementById('camMenuBtn').classList.add('active-mode');
+    document.getElementById('camBtnLabel').textContent = 'Web Kamerası';
+    document.getElementById('popWebcamTxt').textContent = 'Web Kamerayı Kapat';
+    armAutoSleep();
+    appendLog('KAMERA', 't-sys', 'Bilgisayar kamerası açıldı. Görsel üzerindeki düğmeyle çekim yapabilirsiniz.');
+  } catch (err) {
+    appendLog('HATA', 't-tick', 'Bilgisayar kamerası açılamadı: ' + err.message);
+  }
+}
+
+function snapWebcamFrame() {
+  const vid = document.getElementById('webcamVideo');
+  if (!webcamStream || !vid.videoWidth) return;
+  const c = document.createElement('canvas');
+  c.width = vid.videoWidth;
+  c.height = vid.videoHeight;
+  c.getContext('2d').drawImage(vid, 0, 0);
+  c.toBlob(blob => {
+    if (blob) analyzeBlob(blob, `Webcam_${nowStamp()}.jpg`);
+  }, 'image/jpeg', 0.92);
+}
+
+async function toggleSentinelMode() {
+  if (sentinelLoop) {
+    stopAllCameraLoops();
+    appendLog('BEKÇİ', 't-sys', 'Akıllı Bekçi modu durduruldu. Kamera uykuda.');
+    return;
+  }
+  const hasWebcam = !!webcamStream;
+  if (!hasWebcam) stopAllCameraLoops();
+
+  sentinelLoop = true;
+  document.getElementById('camMenuBtn').classList.add('active-mode');
+  document.getElementById('camBtnLabel').textContent = 'Bekçi Gözetimde';
+  document.getElementById('popSentinelTxt').textContent = 'Bekçi Modunu Kapat';
+
+  await fetch('/api/sentinel-reset', { method: 'POST' });
+  appendLog('BEKÇİ', 't-sys', 'Sensörsüz Akıllı Bekçi başlatıldı (4.8 KB boş zemin referansı). Yalnızca sahneye cisim girdiğinde çekim yapılır.');
+
+  while (sentinelLoop) {
+    if (!reqInFlight) {
+      reqInFlight = true;
+      try {
+        let j = null;
+        if (hasWebcam && webcamStream) {
+          const vid = document.getElementById('webcamVideo');
+          if (vid.videoWidth > 0) {
+            const c = document.createElement('canvas');
+            c.width = 640;
+            c.height = Math.round(vid.videoHeight * (640 / vid.videoWidth));
+            c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+            const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+            const fd = new FormData();
+            fd.append('file', blob, 'sentinel.jpg');
+            fd.append('enhance', 'auto');
+            const r = await fetch('/api/sentinel-check-upload', { method: 'POST', body: fd });
+            if (r.ok) j = await r.json();
+          }
+        } else {
+          const r = await fetch('/api/sentinel-check-esp32?enhance=auto&port=COM7', { method: 'POST' });
+          if (r.ok) j = await r.json();
+          else {
+            appendLog('UYARI', 't-gate', 'Bekçi için ESP32 (COM7) bulunamadı; önce Bilgisayar Kamerasını açıp Bekçi modunu başlatabilirsiniz.');
+            stopAllCameraLoops();
+            break;
+          }
+        }
+
+        if (j && sentinelLoop && j.triggered && j.result) {
+          appendLog('BEKÇİ', 't-pos', `Algılama alanında hareket yakalandı (${j.active_cells} hücre değişti) -> Kamera çekimi tetiklendi.`, true);
+          renderPrediction(j.result, 'Akıllı Bekçi Otomatik Çekim');
+          await new Promise(r => setTimeout(r, 3500));
+        }
+      } catch (e) {
+        await new Promise(r => setTimeout(r, 900));
+      } finally {
+        reqInFlight = false;
+      }
+    }
+    await new Promise(r => setTimeout(r, 850));
+  }
+}
+
+// Dosya seçimi, Sürükle-Bırak ve Ctrl+V
+document.getElementById('fileInput').onchange = e => {
+  if (e.target.files && e.target.files[0]) analyzeBlob(e.target.files[0], e.target.files[0].name);
+  e.target.value = '';
+};
+
+const stageArea = document.getElementById('stageArea');
+window.addEventListener('dragover', e => { e.preventDefault(); stageArea.classList.add('drag-over'); });
+window.addEventListener('dragleave', e => { if (e.target === stageArea) stageArea.classList.remove('drag-over'); });
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  stageArea.classList.remove('drag-over');
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    analyzeBlob(e.dataTransfer.files[0], e.dataTransfer.files[0].name);
+  }
+});
+window.addEventListener('paste', e => {
+  const items = (e.clipboardData || {}).items || [];
+  for (const it of items) {
+    if (it.type && it.type.startsWith('image/')) {
+      analyzeBlob(it.getAsFile(), 'Panodan_Gorsel.jpg');
+      break;
+    }
+  }
+});
+
+// Uzaktan (sohbetten) tetiklenen kamera çekimlerini senkronize et
+setInterval(async () => {
+  try {
+    const r = await fetch('/api/latest-camera-event?since_seq=' + lastCamSeq);
+    const j = await r.json();
+    if (j.updated && j.result) {
+      lastCamSeq = j.seq;
+      renderPrediction(j.result, `ESP32 Çekimi (${j.result.captured_at})`);
+    }
+  } catch (e) {}
+}, 1500);
+
+async function boot() {
+  appendLog('SİSTEM', 't-sys', 'TickTrap Algılama ve Konum Konsolu hazır. Görsel ekleyin, sürükleyin veya Ctrl+V ile yapıştırın.');
+  try {
+    const r = await fetch('/api/info');
+    const info = await r.json();
+    const m = info.metrics || {};
+    if (m.accuracy !== undefined) {
+      const totalImgs = (m.train_count || 0) + (m.test_count || 0);
+      document.getElementById('footAcc').textContent =
+        `Test: %${(m.accuracy * 100).toFixed(1)} doğruluk · %${(m.recall * 100).toFixed(1)} yakalama (${totalImgs} görsel)`;
+    }
+    document.getElementById('footMqtt').textContent =
+      info.mqtt_connected ? 'MQTT: Bağlı (127.0.0.1:1883)' : 'MQTT: Yerel Konsol Modu';
+  } catch (e) {}
+}
+
+boot();
+</script>
+</body>
+</html>
